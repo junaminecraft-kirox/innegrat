@@ -90,10 +90,13 @@ func _player() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = _dot()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	quad.material = m
 	snow.mesh = quad
 	snow.position.y = 14
 	player.add_child(snow)
+	snowfall = snow
 	player.position = START
 	add_child(player)
 
@@ -288,6 +291,7 @@ func _sky() -> void:
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
+	world_env = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-20, 40, 0)
@@ -324,10 +328,6 @@ func _ball(r: float, p: Vector3, c: Color) -> void:
 	shape.radius = r
 	_solid(mesh, shape, p, c)
 
-func _fire(p: Vector3) -> void:
-	_box(Vector3(10, 7, 2), p, DARK)
-	_glow(Vector3(6, 3.5, 0.3), p + Vector3(0, 2, 1.1), Color(1.0, 0.42, 0.05))
-
 func _sign(text: String, p: Vector3, yaw: float) -> void:
 	var l := Label3D.new()
 	l.text = text
@@ -340,10 +340,6 @@ func _sign(text: String, p: Vector3, yaw: float) -> void:
 	l.visibility_range_end = 150
 	add_child(l)
 
-func _slab(a: Vector3, b: Vector3, h: float, y: float) -> void:
-	var d := (b - a).abs()
-	_box(Vector3(maxf(d.x, 1.5), h, maxf(d.z, 1.5)), (a + b) / 2 + Vector3(0, y, 0), STONE)
-
 func _door(a: Vector3, b: Vector3) -> void:
 	var dir := (b - a).normalized()
 	var m := (a + b) / 2
@@ -355,7 +351,7 @@ func _halls() -> void:
 	for x in [-40, 0, 40]:
 		for z in [-60, -20, 20, 60]:
 			_box(Vector3(40, 0.04, 40), C + Vector3(x, 0, z), FLOOR)
-			_box(Vector3(40, 1, 40), C + Vector3(x, 16, z), DARK)
+			_box(Vector3(40, 1, 40), C + Vector3(x, 16, z), WOOD)
 	_slab(C + Vector3(-60, 0, -80), C + Vector3(-60, 0, 80), 16, 0)
 	_slab(C + Vector3(60, 0, -80), C + Vector3(60, 0, 80), 16, 0)
 	_slab(C + Vector3(-60, 0, -80), C + Vector3(60, 0, -80), 16, 0)
@@ -372,9 +368,15 @@ func _halls() -> void:
 			_slab(C + Vector3(s * 20, 0, z - 20), C + Vector3(s * 60, 0, z - 20), 16, 0)
 		_sign(names[i], C + Vector3(s * 19, 11.5, z), -s * PI / 2)
 		_lamp(o + Vector3(0, 12, 0))
+		for dz in [-7.5, 7.5]:
+			_torch(C + Vector3(s * 18.8, 6, z + dz))
+		if i in [0, 1, 7]:
+			_box(Vector3(28, 0.07, 30), o, RED)
 		for dz in [-10, 10]:
-			_glow(Vector3(0.3, 7, 4), C + Vector3(s * 59, 8, z + dz), Color(0.25, 0.45, 0.9) if dz < 0 else Color(0.85, 0.2, 0.3))
+			_window(C + Vector3(s * 59.1, 8, z + dz), -s * PI / 2)
 		_room(i, o)
+	for z in range(-72, 80, 8):
+		_box(Vector3(120, 0.7, 0.9), C + Vector3(0, 15.3, z), BEAM)
 	_box(Vector3(10, 0.06, 150), C, RED)
 	for z in [-40, 0, 40]:
 		for x in [-14, 14]:
@@ -400,7 +402,7 @@ func _room(i: int, o: Vector3) -> void:
 							tints.append(Color.from_hsv(randf(), 0.6, 0.6))
 		1:
 			for z in [-9, 9]:
-				_box(Vector3(24, 1.2, 3), o + Vector3(0, 0, z), WOOD)
+				_table(o + Vector3(0, 0, z))
 				_box(Vector3(24, 0.6, 1), o + Vector3(0, 0, z * 1.35), WOOD)
 				for x in range(-10, 11, 4):
 					_prop("goblet", o + Vector3(x, 1.2, z))
@@ -416,9 +418,8 @@ func _room(i: int, o: Vector3) -> void:
 		3:
 			_fire(o + Vector3(0, 0, -16))
 			for x in [-10, 0, 10]:
-				_box(Vector3(1.5, 1.2, 1.5), o + Vector3(x, 0, 0), DARK)
-				_box(Vector3(3.5, 0.8, 1.5), o + Vector3(x, 1.2, 0), IRON)
-			_glow(Vector3(20, 0.3, 4), o + Vector3(0, 0.2, 10), Color(1.0, 0.35, 0.05))
+				_prop("anvil", o + Vector3(x, 0, 0))
+			_trough(o + Vector3(0, 0, 10))
 		4:
 			_box(Vector3(30, 0.3, 1.5), o + Vector3(0, 2, -17), WOOD)
 			for x in [-10, 0, 10]:
@@ -427,9 +428,9 @@ func _room(i: int, o: Vector3) -> void:
 				for k in 6:
 					_glow(Vector3(0.6, 1.2, 0.6), o + Vector3(x - 3 + k, 3, -17), Color.from_hsv(k / 6.0, 0.8, 0.9))
 		5:
-			for k in 30:
+			for k in 12:
 				var p := o + Vector3(randf_range(-15, 15), 0, randf_range(-15, 15))
-				_cyl(randf_range(1, 3), randf_range(0.8, 2.5), p, GOLD, 0.0)
+				_heap(p, randf_range(1.2, 3.0))
 			for x in [-8, 8]:
 				_box(Vector3(4, 2, 2.5), o + Vector3(x, 0, -16), WOOD)
 				_glow(Vector3.ONE, o + Vector3(x, 2.6, -16), Color(0.2, 0.7, 1.0))
@@ -493,6 +494,13 @@ func _ready() -> void:
 	var bm := StandardMaterial3D.new()
 	bm.vertex_color_use_as_albedo = true
 	_inst(book, books, bm, tints)
+	var coin := CylinderMesh.new()
+	coin.top_radius = 0.32
+	coin.bottom_radius = 0.32
+	coin.height = 0.08
+	coin.radial_segments = 8
+	coin.rings = 0
+	_inst(coin, coins, _mat(GOLD))
 	_player()
 	_ui()
 
@@ -550,7 +558,7 @@ func _mat(c: Color, glow := false) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = c
 		m.emission_energy_multiplier = 1.5
-	var kinds := {STONE: ["brick", 0.125], DARK: ["brick", 0.125], ROOF: ["roof", 0.25], WOOD: ["wood", 0.25], MARBLE: ["marble", 0.25], FLOOR: ["marble", 0.125]}
+	var kinds := {STONE: ["brick", 0.125], DARK: ["brick", 0.125], ROOF: ["roof", 0.25], WOOD: ["wood", 0.25], FLOOR: ["marble", 0.125], INNER: ["brick", 0.2], BEAM: ["wood", 0.5]}
 	if not glow and kinds.has(c):
 		var t: Array = tex[kinds[c][0]]
 		m.albedo_texture = t[0]
@@ -562,6 +570,9 @@ func _mat(c: Color, glow := false) -> StandardMaterial3D:
 	if c == GOLD or c == IRON:
 		m.metallic = 0.5
 		m.roughness = 0.3
+	if c == GOLD and not glow:
+		m.emission_enabled = true
+		m.emission = Color(0.22, 0.13, 0.02)
 	mats[key] = m
 	return m
 
@@ -685,6 +696,9 @@ func _prop(kind: String, p: Vector3) -> void:
 				_lathe(a, [0.8, 0, 1.05, 0.9, 0.8, 1.8, 0, 1.8], 16)
 				for y in [0.25, 1.4]:
 					_lathe(b, [0.95, y, 1.04, y + 0.08, 0.95, y + 0.16], 16)
+			"anvil":
+				c1 = DARKIRON
+				_lathe(a, [1.0, 0, 0.5, 0.4, 0.45, 1.0, 1.1, 1.4, 1.2, 1.9, 0, 1.9], 8)
 			"goblet":
 				c1 = GOLD
 				_lathe(a, [0.3, 0, 0.08, 0.08, 0.08, 0.4, 0.3, 0.6, 0.35, 0.95], 10)
@@ -701,6 +715,7 @@ func _poly(st: SurfaceTool, pts: Array, z: float) -> void:
 	for i in range(1, pts.size() - 1):
 		for p in [pts[0], pts[i], pts[i + 1]]:
 			st.set_normal(Vector3(0, 0, signf(z)))
+			st.set_uv(Vector2(p.x * 0.25 + 0.5, 0.5 - p.y * 0.14))
 			st.add_vertex(Vector3(p.x, p.y, z))
 
 func _arch(w: float, h: float) -> Array:
@@ -710,7 +725,7 @@ func _lamp(p: Vector3) -> void:
 	var l := OmniLight3D.new()
 	l.position = p
 	l.light_color = Color(1.0, 0.7, 0.4)
-	l.light_energy = 1.8
+	l.light_energy = 2.4
 	l.omni_range = 30
 	add_child(l)
 	var ring := TorusMesh.new()
@@ -722,3 +737,155 @@ func _lamp(p: Vector3) -> void:
 		var a := TAU * k / 8
 		_glow(Vector3(0.2, 0.8, 0.2), p + Vector3(sin(a) * 2.6, 1.6, cos(a) * 2.6), WARM)
 	_box(Vector3(0.15, 3, 0.15), p + Vector3(0, 1, 0), IRON)
+
+const INNER := Color(0.72, 0.58, 0.45)
+const BEAM := Color(0.24, 0.14, 0.08)
+
+var snowfall: CPUParticles3D
+var world_env: Environment
+var flames: Array = []
+var coins: Array = []
+
+func _process(_d: float) -> void:
+	var q := player.position - C
+	var inside := absf(q.x) < 60 and absf(q.z) < 80 and q.y < 16
+	snowfall.visible = not inside
+	world_env.ambient_light_color = Color(0.9, 0.68, 0.5) if inside else Color(0.5, 0.56, 0.8)
+	var t := Time.get_ticks_msec() * 0.001
+	for i in flames.size():
+		flames[i].light_energy = 2.0 + sin(t * 11.0 + i) * 0.3 + sin(t * 23.0 + i * 3) * 0.2
+
+func _dot() -> Texture2D:
+	if not cache.has("dot"):
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		cache["dot"] = t
+	return cache["dot"]
+
+func _flame(p: Vector3, w: float, size := 1.0, lit := false) -> void:
+	var f := CPUParticles3D.new()
+	f.amount = 40 if lit else 14
+	f.lifetime = 0.8
+	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	f.emission_box_extents = Vector3(w, 0.1, 0.2)
+	f.direction = Vector3.UP
+	f.spread = 10.0
+	f.gravity = Vector3(0, 1.5, 0)
+	f.initial_velocity_min = 0.6 * size
+	f.initial_velocity_max = 1.8 * size
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(1, 0.1))
+	f.scale_amount_curve = curve
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(1.0, 0.8, 0.3), Color(0.9, 0.15, 0.0, 0.0)])
+	f.color_ramp = g
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.9, 1.3) * size
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = _dot()
+	quad.material = m
+	f.mesh = quad
+	f.position = p
+	f.visibility_range_end = 150
+	add_child(f)
+	if lit:
+		var l := OmniLight3D.new()
+		l.position = p + Vector3(0, 1.5, 1.5)
+		l.light_color = Color(1.0, 0.55, 0.2)
+		l.omni_range = 18
+		add_child(l)
+		flames.append(l)
+
+func _fire(p: Vector3) -> void:
+	for x in [-3.6, 3.6]:
+		_box(Vector3(2, 4.5, 2.4), p + Vector3(x, 0, 0), DARK)
+	_box(Vector3(10, 0.8, 3), p + Vector3(0, 4.5, 0), MARBLE)
+	_box(Vector3(6, 9, 1.4), p + Vector3(0, 5.3, -0.5), INNER)
+	_box(Vector3(5.2, 4.5, 0.2), p + Vector3(0, 0, -1), DARKIRON)
+	for k in 3:
+		_box(Vector3(3.6 - k * 0.5, 0.4, 0.4), p + Vector3(k * 0.2, 0.1 + k * 0.15, -0.4 + k * 0.4), BEAM)
+	_flame(p + Vector3(0, 0.9, 0.1), 1.6, 1.3, true)
+
+func _torch(p: Vector3) -> void:
+	_box(Vector3(0.25, 1.4, 0.25), p, BEAM)
+	_box(Vector3(0.5, 0.2, 0.5), p + Vector3(0, 1.3, 0), GOLD)
+	_flame(p + Vector3(0, 1.7, 0), 0.08, 0.6)
+
+func _trough(p: Vector3) -> void:
+	for z in [-2.2, 2.2]:
+		_box(Vector3(21, 0.9, 0.6), p + Vector3(0, 0, z), DARK)
+	for x in [-10.5, 10.5]:
+		_box(Vector3(0.6, 0.9, 4), p + Vector3(x, 0, 0), DARK)
+	_glow(Vector3(20.4, 0.1, 3.8), p + Vector3(0, 0.5, 0), Color(0.9, 0.25, 0.02))
+	for x in range(-8, 9, 4):
+		_flame(p + Vector3(x, 0.8, 0), 1.2, 0.8)
+
+func _table(p: Vector3) -> void:
+	_box(Vector3(24, 0.3, 3.4), p + Vector3(0, 0.9, 0), WOOD)
+	for x in [-11, 0, 11]:
+		_box(Vector3(0.5, 0.9, 2.4), p + Vector3(x, 0, 0), BEAM)
+	for x in [-8, 0, 8]:
+		_box(Vector3(0.2, 0.8, 0.2), p + Vector3(x, 1.2, 0), MARBLE)
+		_flame(p + Vector3(x, 2.2, 0), 0.02, 0.3)
+
+func _heap(p: Vector3, r: float) -> void:
+	for i in int(r * r * 45):
+		var a := randf() * TAU
+		var d := sqrt(randf()) * r
+		var tilt := Vector3(randf_range(-0.5, 0.5), a, randf_range(-0.5, 0.5))
+		var off := Vector3(cos(a) * d, (1.0 - d / r) * r * 0.6 + randf() * 0.15, sin(a) * d)
+		coins.append(Transform3D(Basis.from_euler(tilt), p + off))
+
+func _stained() -> StandardMaterial3D:
+	var img := Image.create(64, 128, false, Image.FORMAT_RGB8)
+	var cols := [Color(0.8, 0.15, 0.2), Color(0.15, 0.35, 0.85), Color(0.95, 0.7, 0.2), Color(0.15, 0.6, 0.35), Color(0.5, 0.2, 0.6)]
+	for y in 128:
+		for x in 64:
+			var u := int((x + y) / 12)
+			var v := int((x - y + 132) / 12)
+			var lead := (x + y) % 12 == 0 or (x - y + 132) % 12 == 0
+			img.set_pixel(x, y, Color.BLACK if lead else cols[(u * 7 + v * 3) % 5])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func _window(p: Vector3, yaw: float) -> void:
+	if not cache.has("stained"):
+		var frame := _st()
+		var glass := _st()
+		_poly(frame, _arch(2.4, 3.5), 0.02)
+		_poly(glass, _arch(2.0, 3.1), 0.08)
+		for x in [-0.7, 0.7]:
+			_poly(frame, [Vector2(x - 0.08, -3.1), Vector2(x - 0.08, 3.2), Vector2(x + 0.08, 3.2), Vector2(x + 0.08, -3.1)], 0.12)
+		var mesh := _mesh([[frame, DARKIRON]])
+		glass.set_material(_stained())
+		glass.commit(mesh)
+		cache["stained"] = mesh
+	var mi := MeshInstance3D.new()
+	mi.mesh = cache["stained"]
+	mi.position = p
+	mi.rotation.y = yaw
+	add_child(mi)
+
+func _slab(a: Vector3, b: Vector3, h: float, y: float) -> void:
+	var d := (b - a).abs()
+	var w := maxf(d.x, 1.5)
+	var l := maxf(d.z, 1.5)
+	var p := (a + b) / 2 + Vector3(0, y, 0)
+	_box(Vector3(w, h, l), p, INNER)
+	if y == 0.0:
+		_box(Vector3(w + 0.2, 3, l + 0.2), p, WOOD)
+		_box(Vector3(w + 0.35, 0.2, l + 0.35), p + Vector3(0, 3, 0), GOLD)
