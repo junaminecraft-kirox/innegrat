@@ -169,85 +169,6 @@ var books: Array = []
 var tints: Array = []
 var brick: ImageTexture
 
-func _ready() -> void:
-	seed(7)
-	_brick()
-	_sky()
-	_world()
-	_castle()
-	_halls()
-	for t in windows:
-		prisms.append(t.translated(Vector3(0, 2.3, 0)))
-	var win := BoxMesh.new()
-	win.size = Vector3(1.4, 3.2, 0.4)
-	_inst(win, windows, _mat(WARM, true))
-	var tip := PrismMesh.new()
-	tip.size = Vector3(1.4, 1.4, 0.4)
-	_inst(tip, prisms, _mat(WARM, true))
-	var mer := BoxMesh.new()
-	mer.size = Vector3(2.2, 2.2, 2.2)
-	_inst(mer, merlons, _mat(STONE))
-	var pine := CylinderMesh.new()
-	pine.top_radius = 0.0
-	pine.bottom_radius = 4.0
-	pine.height = 14.0
-	pine.radial_segments = 8
-	_inst(pine, trees, _mat(PINE))
-	var book := BoxMesh.new()
-	book.size = Vector3(0.5, 1.3, 0.9)
-	var bm := StandardMaterial3D.new()
-	bm.vertex_color_use_as_albedo = true
-	_inst(book, books, bm, tints)
-	_player()
-	_ui()
-
-func _brick() -> void:
-	var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.45, 0.45, 0.45))
-	for row in 8:
-		for col in 5:
-			var v := randf_range(0.75, 1.0)
-			img.fill_rect(Rect2i(col * 64 - (row % 2) * 32 + 2, row * 32 + 2, 60, 28), Color(v, v, v))
-	img.generate_mipmaps()
-	brick = ImageTexture.create_from_image(img)
-
-func _mat(c: Color, glow := false) -> StandardMaterial3D:
-	var key := str(c) + str(glow)
-	if mats.has(key):
-		return mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.85
-	if glow:
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = 1.5
-	if c == STONE or c == DARK:
-		m.albedo_texture = brick
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE * 0.125
-	if c == GOLD or c == IRON:
-		m.metallic = 0.5
-		m.roughness = 0.35
-	mats[key] = m
-	return m
-
-func _inst(mesh: PrimitiveMesh, list: Array, m: Material, colors: Array = []) -> void:
-	mesh.material = m
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = not colors.is_empty()
-	mm.mesh = mesh
-	mm.instance_count = list.size()
-	for i in list.size():
-		mm.set_instance_transform(i, list[i])
-		if mm.use_colors:
-			mm.set_instance_color(i, colors[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	add_child(mi)
-
 func _solid(mesh: PrimitiveMesh, shape: Shape3D, pos: Vector3, c: Color) -> void:
 	var body := StaticBody3D.new()
 	var mi := MeshInstance3D.new()
@@ -262,23 +183,6 @@ func _solid(mesh: PrimitiveMesh, shape: Shape3D, pos: Vector3, c: Color) -> void
 	body.add_child(mi)
 	body.add_child(cs)
 	add_child(body)
-
-func _tower(p: Vector3, r: float, h: float) -> void:
-	_cyl(r * 1.15, h * 0.08, p, DARK)
-	_cyl(r, h, p, STONE)
-	for f in [0.45, 0.75]:
-		_cyl(r * 1.08, 1.5, p + Vector3(0, h * f, 0), DARK)
-	_cyl(r * 1.3, 3.0, p + Vector3(0, h, 0), DARK)
-	_cyl(r * 1.2, r * 3.6, p + Vector3(0, h + 3, 0), ROOF, 0.0)
-	_cyl(0.4, r, p + Vector3(0, h + 3 + r * 3.4, 0), GOLD)
-	for k in 4:
-		var a := k * PI / 2
-		var o := p + Vector3(sin(a) * r, h - r, cos(a) * r)
-		_cyl(r * 0.28, r * 1.6, o, STONE)
-		_cyl(r * 0.36, r * 1.3, o + Vector3(0, r * 1.6, 0), ROOF, 0.0)
-		var w := a + PI / 4
-		for y in range(8, int(h) - 4, 10):
-			windows.append(Transform3D(Basis(Vector3.UP, w), p + Vector3(sin(w) * r, y, cos(w) * r)))
 
 func _ring(w: float, d: float, h: float) -> void:
 	_wall(Vector3(-w, 0, d), Vector3(-10, 0, d), h)
@@ -436,16 +340,6 @@ func _sign(text: String, p: Vector3, yaw: float) -> void:
 	l.visibility_range_end = 150
 	add_child(l)
 
-func _lamp(p: Vector3) -> void:
-	var l := OmniLight3D.new()
-	l.position = p
-	l.light_color = Color(1.0, 0.7, 0.4)
-	l.light_energy = 1.6
-	l.omni_range = 30
-	add_child(l)
-	_glow(Vector3(1.6, 0.4, 1.6), p + Vector3(0, 1.6, 0), WARM)
-	_box(Vector3(2.4, 0.4, 2.4), p + Vector3(0, 2, 0), GOLD)
-
 func _slab(a: Vector3, b: Vector3, h: float, y: float) -> void:
 	var d := (b - a).abs()
 	_box(Vector3(maxf(d.x, 1.5), h, maxf(d.z, 1.5)), (a + b) / 2 + Vector3(0, y, 0), STONE)
@@ -460,7 +354,7 @@ func _door(a: Vector3, b: Vector3) -> void:
 func _halls() -> void:
 	for x in [-40, 0, 40]:
 		for z in [-60, -20, 20, 60]:
-			_box(Vector3(40, 0.04, 40), C + Vector3(x, 0, z), Color(0.30, 0.27, 0.30))
+			_box(Vector3(40, 0.04, 40), C + Vector3(x, 0, z), FLOOR)
 			_box(Vector3(40, 1, 40), C + Vector3(x, 16, z), DARK)
 	_slab(C + Vector3(-60, 0, -80), C + Vector3(-60, 0, 80), 16, 0)
 	_slab(C + Vector3(60, 0, -80), C + Vector3(60, 0, 80), 16, 0)
@@ -484,7 +378,7 @@ func _halls() -> void:
 	_box(Vector3(10, 0.06, 150), C, RED)
 	for z in [-40, 0, 40]:
 		for x in [-14, 14]:
-			_cyl(1.4, 16, C + Vector3(x, 0, z), STONE)
+			_prop("column", C + Vector3(x, 0, z))
 			_box(Vector3(0.3, 8, 3), C + Vector3(x * 0.88, 6, z), RED)
 	for z in [-50, 30]:
 		_lamp(C + Vector3(0, 12, z))
@@ -509,13 +403,14 @@ func _room(i: int, o: Vector3) -> void:
 				_box(Vector3(24, 1.2, 3), o + Vector3(0, 0, z), WOOD)
 				_box(Vector3(24, 0.6, 1), o + Vector3(0, 0, z * 1.35), WOOD)
 				for x in range(-10, 11, 4):
-					_cyl(0.5, 0.2, o + Vector3(x, 1.2, z), GOLD)
+					_prop("goblet", o + Vector3(x, 1.2, z))
 			_fire(o + Vector3(0, 0, -17))
+			for x in [-15, -12, 12, 15]:
+				_prop("barrel", o + Vector3(x, 0, 15))
 		2:
 			for x in range(-12, 13, 6):
 				for z in [-14, 14]:
-					_cyl(0.8, 2.4, o + Vector3(x, 0.6, z), IRON, 0.5)
-					_ball(0.5, o + Vector3(x, 3.5, z), IRON)
+					_prop("knight", o + Vector3(x, 0, z))
 					_box(Vector3(0.25, 4, 0.1), o + Vector3(x + 1.5, 0.5, z), IRON)
 					_box(Vector3(1.2, 0.2, 0.2), o + Vector3(x + 1.5, 3.3, z), GOLD)
 		3:
@@ -527,7 +422,7 @@ func _room(i: int, o: Vector3) -> void:
 		4:
 			_box(Vector3(30, 0.3, 1.5), o + Vector3(0, 2, -17), WOOD)
 			for x in [-10, 0, 10]:
-				_cyl(2.2, 2.5, o + Vector3(x, 0, 0), IRON, 2.6)
+				_prop("cauldron", o + Vector3(x, 0, 0))
 				_glow(Vector3(3.4, 0.2, 3.4), o + Vector3(x, 2.6, 0), Color(0.2, 1.0, 0.4))
 				for k in 6:
 					_glow(Vector3(0.6, 1.2, 0.6), o + Vector3(x - 3 + k, 3, -17), Color.from_hsv(k / 6.0, 0.8, 0.9))
@@ -556,3 +451,274 @@ func _room(i: int, o: Vector3) -> void:
 					for dz in [-4.3, 4.3]:
 						_cyl(0.2, 6, o + Vector3(x + dx, 0, -8 + dz), GOLD)
 				_box(Vector3(6, 0.4, 9), o + Vector3(x, 6, -8), RED)
+
+const FRAME := Color(0.18, 0.17, 0.20)
+const MARBLE := Color(0.86, 0.82, 0.78)
+const FLOOR := Color(0.55, 0.44, 0.40)
+const DARKIRON := Color(0.14, 0.14, 0.17)
+
+var cache := {}
+var tex := {}
+
+func _ready() -> void:
+	seed(7)
+	_textures()
+	_sky()
+	_world()
+	_castle()
+	_halls()
+	var frame := _st()
+	var glass := _st()
+	for z in [0.2, -0.2]:
+		_poly(frame, _arch(1.05, 1.9), z)
+		_poly(glass, _arch(0.72, 1.65), z * 1.6)
+		_poly(frame, [Vector2(-0.07, -1.6), Vector2(-0.07, 1.9), Vector2(0.07, 1.9), Vector2(0.07, -1.6)], z * 1.9)
+		_poly(frame, [Vector2(-0.72, 0.0), Vector2(-0.72, 0.14), Vector2(0.72, 0.14), Vector2(0.72, 0.0)], z * 1.9)
+	var win := _mesh([[frame, FRAME]])
+	_mat(FRAME).cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat(WARM, true).cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.set_material(_mat(WARM, true))
+	glass.commit(win)
+	_inst(win, windows, null)
+	var mer := BoxMesh.new()
+	mer.size = Vector3(2.2, 2.2, 2.2)
+	_inst(mer, merlons, _mat(STONE))
+	var leaf := _st()
+	_lathe(leaf, [0.7, -7, 0.5, -5, 4.5, -5, 1.6, -0.5, 3.4, -0.5, 1.0, 3.5, 2.4, 3.5, 0, 8], 10)
+	var cap := _st()
+	_lathe(cap, [1.25, 3.9, 0, 8.15], 10)
+	_inst(_mesh([[leaf, PINE], [cap, SNOW]]), trees, null)
+	var book := BoxMesh.new()
+	book.size = Vector3(0.5, 1.3, 0.9)
+	var bm := StandardMaterial3D.new()
+	bm.vertex_color_use_as_albedo = true
+	_inst(book, books, bm, tints)
+	_player()
+	_ui()
+
+func _textures() -> void:
+	for kind in ["brick", "roof", "wood", "marble"]:
+		var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
+		img.fill(Color(0.35, 0.35, 0.35))
+		match kind:
+			"brick":
+				for row in 8:
+					for col in 5:
+						var v := randf_range(0.72, 0.98)
+						img.fill_rect(Rect2i(col * 64 - (row % 2) * 32 + 2, row * 32 + 2, 60, 28), Color(v, v, v))
+			"roof":
+				for row in 8:
+					for col in 9:
+						var v := randf_range(0.8, 1.0)
+						for y in 30:
+							var k := v * (0.55 + y / 66.0)
+							img.fill_rect(Rect2i(col * 32 - (row % 2) * 16 + 1, row * 32 + y, 30, 1), Color(k, k, k))
+			"wood":
+				for col in 8:
+					var v := randf_range(0.65, 0.95)
+					img.fill_rect(Rect2i(col * 32 + 1, 0, 30, 256), Color(v, v, v))
+					for g in 6:
+						img.fill_rect(Rect2i(col * 32 + randi_range(3, 28), 0, 1, 256), Color(v, v, v) * 0.75)
+			"marble":
+				for cx in 2:
+					for cy in 2:
+						var v := 0.95 if (cx + cy) % 2 == 0 else 0.55
+						img.fill_rect(Rect2i(cx * 128 + 1, cy * 128 + 1, 126, 126), Color(v, v, v))
+				for i in 24:
+					var q := Vector2i(randi() % 256, randi() % 256)
+					for j in 60:
+						q += Vector2i(1, randi_range(-1, 1))
+						img.set_pixel(q.x % 256, posmod(q.y, 256), Color(0.75, 0.75, 0.75))
+		for i in 4000:
+			var x := randi() % 256
+			var y := randi() % 256
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.12))
+		var n: Image = img.duplicate()
+		n.bump_map_to_normal_map(3.0)
+		img.generate_mipmaps()
+		n.generate_mipmaps()
+		tex[kind] = [ImageTexture.create_from_image(img), ImageTexture.create_from_image(n)]
+
+func _mat(c: Color, glow := false) -> StandardMaterial3D:
+	var key := str(c) + str(glow)
+	if mats.has(key):
+		return mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.85
+	if glow:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 1.5
+	var kinds := {STONE: ["brick", 0.125], DARK: ["brick", 0.125], ROOF: ["roof", 0.25], WOOD: ["wood", 0.25], MARBLE: ["marble", 0.25], FLOOR: ["marble", 0.125]}
+	if not glow and kinds.has(c):
+		var t: Array = tex[kinds[c][0]]
+		m.albedo_texture = t[0]
+		m.normal_enabled = true
+		m.normal_texture = t[1]
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE * kinds[c][1]
+	if c == GOLD or c == IRON:
+		m.metallic = 0.5
+		m.roughness = 0.3
+	mats[key] = m
+	return m
+
+func _inst(mesh: Mesh, list: Array, m: Material, colors: Array = []) -> void:
+	if m:
+		(mesh as PrimitiveMesh).material = m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, colors[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	add_child(mi)
+
+func _st() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+# prof: radius, height pairs from bottom to top
+func _lathe(st: SurfaceTool, prof: Array, seg := 24, off := Vector3.ZERO) -> void:
+	for i in range(0, prof.size() - 2, 2):
+		var a := Vector2(prof[i], prof[i + 1])
+		var b := Vector2(prof[i + 2], prof[i + 3])
+		var n := Vector2(b.y - a.y, a.x - b.x).normalized()
+		for k in seg:
+			for q in [[a, k], [b, k], [b, k + 1], [a, k], [b, k + 1], [a, k + 1]]:
+				var p: Vector2 = q[0]
+				var t: float = TAU * q[1] / seg
+				st.set_normal(Vector3(sin(t) * n.x, n.y, cos(t) * n.x))
+				st.add_vertex(off + Vector3(sin(t) * p.x, p.y, cos(t) * p.x))
+
+func _mesh(parts: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for part in parts:
+		part[0].set_material(_mat(part[1]))
+		part[0].commit(m)
+	return m
+
+func _place(mesh: Mesh, pos: Vector3, far := 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.visibility_range_end = far
+	add_child(mi)
+
+func _col(r: float, h: float, pos: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = r
+	shape.height = h
+	cs.shape = shape
+	body.position = pos + Vector3(0, h / 2, 0)
+	body.add_child(cs)
+	add_child(body)
+
+func _tower(p: Vector3, r: float, h: float) -> void:
+	var key := str(r) + "/" + str(h)
+	if not cache.has(key):
+		var stone := _st()
+		var dark := _st()
+		var roof := _st()
+		var gold := _st()
+		var t := h + 3
+		_lathe(stone, [r * 1.35, 0, r, h * 0.1, r, h - r * 0.7, r * 1.35, h, r * 1.35, t, r, t])
+		_lathe(dark, [r, h * 0.5, r * 1.12, h * 0.5 + 0.8, r, h * 0.5 + 1.8])
+		_lathe(roof, [r * 1.12, t, r * 0.72, t + r * 1.1, r * 0.36, t + r * 2.6, 0, t + r * 4.2])
+		_lathe(gold, [0.25, t + r * 3.7, r * 0.16, t + r * 4.2, 0.1, t + r * 4.5, 0, t + r * 5.0], 8)
+		for k in 4:
+			var a := k * PI / 2
+			var off := Vector3(sin(a) * r, h - r * 1.8, cos(a) * r)
+			_lathe(stone, [0, 0, r * 0.3, r * 0.7, r * 0.3, r * 2.2], 12, off)
+			_lathe(roof, [r * 0.42, r * 2.2, r * 0.18, r * 3.0, 0, r * 4.1], 12, off)
+		cache[key] = _mesh([[stone, STONE], [dark, DARK], [roof, ROOF], [gold, GOLD]])
+	_place(cache[key], p)
+	_col(r, h, p)
+	var s := r * 0.08
+	for k in 16:
+		var a := TAU * k / 16
+		var basis_a := Basis(Vector3.UP, a)
+		var out := Vector3(sin(a), 0, cos(a))
+		merlons.append(Transform3D(basis_a.scaled(Vector3.ONE * s), p + out * r * 1.28 + Vector3(0, h + 3 + s, 0)))
+		merlons.append(Transform3D(basis_a.scaled(Vector3.ONE * s * 0.6), p + out * r * 1.18 + Vector3(0, h - s, 0)))
+	for k in 4:
+		var w := k * PI / 2 + PI / 4
+		for y in range(8, int(h - r * 2), 10):
+			windows.append(Transform3D(Basis(Vector3.UP, w), p + Vector3(sin(w) * r, y, cos(w) * r)))
+
+func _prop(kind: String, p: Vector3) -> void:
+	if not cache.has(kind):
+		var a := _st()
+		var b := _st()
+		var c1 := IRON
+		var c2 := GOLD
+		match kind:
+			"column":
+				c1 = MARBLE
+				_lathe(a, [2.1, 0, 2.1, 0.6, 1.5, 1.2, 1.2, 1.5, 1.0, 13.5, 1.4, 14, 2.1, 15.2, 2.1, 16])
+				_lathe(b, [1.2, 1.5, 1.4, 1.8, 1.2, 2.1])
+				_lathe(b, [1.0, 12.9, 1.25, 13.2, 1.0, 13.5])
+			"knight":
+				c2 = RED
+				for x in [-0.35, 0.35]:
+					_lathe(a, [0.28, 0, 0.2, 0.3, 0.3, 1.5, 0.1, 1.6], 10, Vector3(x, 0, 0))
+					_lathe(a, [0, 2.6, 0.45, 2.9, 0, 3.2], 8, Vector3(x * 2.4, 0, 0))
+				_lathe(a, [0.6, 1.5, 0.5, 2.1, 0.85, 3.0, 0.3, 3.35, 0.3, 3.45, 0.5, 3.7, 0.45, 4.2, 0, 4.6], 12)
+				_lathe(b, [0.55, 1.45, 0.68, 1.6, 0.53, 1.8], 12)
+				_lathe(b, [0.05, 4.5, 0.2, 5.0, 0, 5.4], 8)
+			"cauldron":
+				c1 = DARKIRON
+				_lathe(a, [1.0, 0, 2.0, 0.5, 2.4, 1.4, 1.9, 2.3, 2.3, 2.7, 2.0, 2.7])
+			"barrel":
+				c1 = WOOD
+				c2 = DARKIRON
+				_lathe(a, [0.8, 0, 1.05, 0.9, 0.8, 1.8, 0, 1.8], 16)
+				for y in [0.25, 1.4]:
+					_lathe(b, [0.95, y, 1.04, y + 0.08, 0.95, y + 0.16], 16)
+			"goblet":
+				c1 = GOLD
+				_lathe(a, [0.3, 0, 0.08, 0.08, 0.08, 0.4, 0.3, 0.6, 0.35, 0.95], 10)
+		var parts := [[a, c1]]
+		if kind in ["column", "knight", "barrel"]:
+			parts.append([b, c2])
+		cache[kind] = _mesh(parts)
+	_place(cache[kind], p, 220.0)
+	var radii := {"column": 1.6, "knight": 0.8, "cauldron": 2.3, "barrel": 1.1}
+	if radii.has(kind):
+		_col(radii[kind], 3.0, p)
+
+func _poly(st: SurfaceTool, pts: Array, z: float) -> void:
+	for i in range(1, pts.size() - 1):
+		for p in [pts[0], pts[i], pts[i + 1]]:
+			st.set_normal(Vector3(0, 0, signf(z)))
+			st.add_vertex(Vector3(p.x, p.y, z))
+
+func _arch(w: float, h: float) -> Array:
+	return [Vector2(-w, -h), Vector2(-w, h * 0.4), Vector2(-w * 0.7, h * 0.85), Vector2(0, h * 1.25), Vector2(w * 0.7, h * 0.85), Vector2(w, h * 0.4), Vector2(w, -h)]
+
+func _lamp(p: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.position = p
+	l.light_color = Color(1.0, 0.7, 0.4)
+	l.light_energy = 1.8
+	l.omni_range = 30
+	add_child(l)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 2.4
+	ring.outer_radius = 2.8
+	ring.material = _mat(GOLD)
+	_place(ring, p + Vector3(0, 1, 0), 220.0)
+	for k in 8:
+		var a := TAU * k / 8
+		_glow(Vector3(0.2, 0.8, 0.2), p + Vector3(sin(a) * 2.6, 1.6, cos(a) * 2.6), WARM)
+	_box(Vector3(0.15, 3, 0.15), p + Vector3(0, 1, 0), IRON)
